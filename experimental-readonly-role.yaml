@@ -1,0 +1,42 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Read-only IAM role granting Experimental describe-only access for inventory.
+  Deployed by the customer into their own AWS account. Experimental assumes
+  this role using STS, gated by a per-customer external ID.
+
+Parameters:
+  ExperimentalAccountId:
+    Type: String
+    Description: The AWS account ID Experimental will assume this role from.
+    AllowedPattern: '^[0-9]{12}$'
+    ConstraintDescription: Must be a 12-digit AWS account ID.
+
+  ExternalId:
+    Type: String
+    Description: Per-customer external ID. Protects against confused-deputy attacks.
+    MinLength: 8
+    NoEcho: true
+
+Resources:
+  ExperimentalReadOnlyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ExperimentalReadOnly
+      Description: Read-only access for Experimental internal-survey inventory.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${ExperimentalAccountId}:root"
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ExternalId
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/SecurityAudit
+
+Outputs:
+  RoleArn:
+    Description: Copy this ARN back into the Experimental onboarding wizard.
+    Value: !GetAtt ExperimentalReadOnlyRole.Arn
